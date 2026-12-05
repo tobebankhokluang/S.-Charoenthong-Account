@@ -78,10 +78,33 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
 <div id="overlay" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div>
 
 <script>
-const KEY='bikjai_v1';
+const LEGACY_KEY='bikjai_v1',SET_KEY='bikjai_settings';
 let db={workers:[],gardens:[],entries:[],expenses:[],settings:{font:17}};
-try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);db=Object.assign(db,d);db.settings=Object.assign({font:17},d.settings||{})}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('บันทึกข้อมูลไม่ได้ (พื้นที่เต็มหรือปิดการเก็บข้อมูล)')}}
+let authState='loading',authEmail='';
+try{
+  const s=JSON.parse(localStorage.getItem(SET_KEY)||'null');
+  if(s)db.settings=Object.assign(db.settings,s);
+  else{const l=JSON.parse(localStorage.getItem(LEGACY_KEY)||'null');if(l&&l.settings)db.settings=Object.assign(db.settings,l.settings)}
+}catch(e){}
+/* ข้อมูลหลักเก็บในระบบกลาง (Firebase) ในเครื่องเก็บแค่การตั้งค่าตัวหนังสือ */
+function save(){
+  try{localStorage.setItem(SET_KEY,JSON.stringify(db.settings))}catch(e){}
+  if(window.cloud)window.cloud.push();
+}
+function readLegacy(){
+  try{
+    const l=JSON.parse(localStorage.getItem(LEGACY_KEY)||'null');
+    if(l&&Array.isArray(l.workers)&&((l.workers||[]).length||(l.gardens||[]).length||(l.entries||[]).length||(l.expenses||[]).length))return l;
+  }catch(e){}
+  return null;
+}
+function mergeLegacy(l){
+  ['workers','gardens','entries','expenses'].forEach(c=>{
+    const have=new Set(db[c].map(o=>o.id));
+    (l[c]||[]).forEach(o=>{if(!have.has(o.id))db[c].push(o)});
+  });
+  save();render();
+}
 
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -99,8 +122,11 @@ let view={tab:'workers',id:null,gtab:'open'};
 function go(tab,id){view.tab=tab;view.id=id||null;render();window.scrollTo(0,0)}
 function render(){
   document.documentElement.style.fontSize=db.settings.font+'px';
-  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===view.tab));
+  $('#nav').style.display=authState==='in'?'':'none';
   const a=$('#app');
+  if(authState==='loading'){a.innerHTML='<div class="empty">กำลังโหลด...</div>';return}
+  if(authState==='out'){a.innerHTML=loginPage();return}
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===view.tab));
   if(view.tab==='workers')a.innerHTML=view.id&&wById(view.id)?workerPage(view.id):workersList();
   else if(view.tab==='gardens')a.innerHTML=view.id&&gById(view.id)?gardenPage(view.id):gardensList();
   else if(view.tab==='expenses')a.innerHTML=expensesPage();
@@ -352,7 +378,9 @@ function expensesPage(){
 
 /* ---------- ตั้งค่า / สำรองข้อมูล ---------- */
 function settingsPage(){
+  const leg=readLegacy();
   return `<h1>⚙️ ตั้งค่า</h1>
+  <div class="card"><b>บัญชี</b><div class="mute" style="margin:.3rem 0 .6rem">เข้าสู่ระบบเป็น ${esc(authEmail)}</div><button class="btn full ghost" onclick="logout()">ออกจากระบบ</button></div>
   <div class="card"><b>ขนาดตัวหนังสือ</b>
     <div class="setrow"><button class="btn ghost" onclick="fontSize(-1)">A−</button><div style="flex:1;text-align:center" class="mute">ปัจจุบัน ${db.settings.font}</div><button class="btn ghost" onclick="fontSize(1)">A+</button></div>
   </div>
@@ -361,6 +389,7 @@ function settingsPage(){
     <div style="height:.5rem"></div>
     <button class="btn full ghost" onclick="$('#imp').click()">⬆ นำข้อมูลสำรองกลับเข้ามา</button>
     <input id="imp" type="file" accept=".json,application/json" style="display:none" onchange="importJson(this)">
+    ${leg?`<div style="height:.5rem"></div><button class="btn full ghost" onclick="uploadLegacy()">☁ อัปโหลดข้อมูลเก่าที่จดไว้ในเครื่องนี้ (${leg.workers.length} ลูกน้อง, ${(leg.entries||[]).length} รายการ)</button>`:''}
   </div>
   <div class="card"><b>ส่งออกเป็น Excel (CSV)</b>
     <div style="height:.5rem"></div>
@@ -384,7 +413,7 @@ function importJson(inp){
     try{
       const d=JSON.parse(r.result);
       if(!Array.isArray(d.workers)||!Array.isArray(d.entries))throw 0;
-      if(!confirm('ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์สำรอง ต้องการดำเนินการต่อ?'))return;
+      if(!confirm('ข้อมูลในระบบกลางที่ทุกคนเห็นอยู่ จะถูกแทนที่ด้วยไฟล์สำรองนี้ ต้องการดำเนินการต่อ?'))return;
       db=Object.assign({workers:[],gardens:[],entries:[],expenses:[],settings:{font:17}},d);
       save();go('workers');alert('นำข้อมูลกลับเข้ามาแล้ว');
     }catch(e){alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปนี้')}
@@ -407,12 +436,158 @@ function exportCsv(k){
   dl((k==='e'?'รายการลูกน้อง':'ค่าใช้จ่ายสวน')+'-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
 }
 function wipe(){
-  if(!confirm('ลบข้อมูลทั้งหมดจริงหรือ? กู้คืนไม่ได้ (ถ้ามีไฟล์สำรองไว้จะนำกลับมาได้)'))return;
+  if(!confirm('ลบข้อมูลทั้งหมดของทุกคนในระบบกลางจริงหรือ? กู้คืนไม่ได้ (ถ้ามีไฟล์สำรองไว้จะนำกลับมาได้)'))return;
   if(!confirm('ยืนยันอีกครั้ง ลบทั้งหมด?'))return;
   db={workers:[],gardens:[],entries:[],expenses:[],settings:db.settings};save();go('workers');
 }
 
+/* ---------- ล็อกอิน ---------- */
+function loginPage(){
+  return `<div style="max-width:380px;margin:10vh auto 0"><h1 style="text-align:center">🌳 เบิก-จ่าย</h1>
+  <form class="card" onsubmit="doLogin();return false">
+    <label style="margin-top:0">อีเมล</label><input id="l_email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" autocorrect="off">
+    <label>รหัสผ่าน</label><input id="l_pw" type="password" autocomplete="current-password">
+    <div id="l_msg" style="margin:.6rem 0;min-height:1.3rem;font-size:.9rem"></div>
+    <button id="l_btn" class="btn full" type="submit">เข้าสู่ระบบ</button>
+    <button class="btn ghost full" type="button" style="margin-top:.5rem" onclick="resetPw()">ลืมรหัสผ่าน / ตั้งรหัสผ่านใหม่</button>
+  </form></div>`;
+}
+function loginMsg(t,err){const m=$('#l_msg');if(m){m.textContent=t;m.className=err?'neg':'mute'}}
+function thaiErr(e){
+  const c=(e&&e.code)||'';
+  if(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found'||c==='auth/invalid-login-credentials')return 'อีเมลหรือรหัสผ่านไม่ถูกต้อง';
+  if(c==='auth/invalid-email')return 'รูปแบบอีเมลไม่ถูกต้อง';
+  if(c==='auth/too-many-requests')return 'ลองหลายครั้งเกินไป รอสักครู่แล้วลองใหม่';
+  if(c==='auth/network-request-failed')return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้';
+  if(c==='auth/operation-not-allowed')return 'ยังไม่ได้เปิดการล็อกอินแบบอีเมลใน Firebase';
+  return 'เข้าสู่ระบบไม่สำเร็จ ('+(c||'ไม่ทราบสาเหตุ')+')';
+}
+async function doLogin(){
+  const e=$('#l_email').value.trim(),p=$('#l_pw').value;
+  if(!e||!p){loginMsg('ใส่อีเมลและรหัสผ่านก่อนครับ',true);return}
+  if(!window.cloud){loginMsg('ยังโหลดระบบไม่เสร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่',true);return}
+  $('#l_btn').disabled=true;loginMsg('กำลังเข้าสู่ระบบ...');
+  try{await window.cloud.login(e,p)}catch(err){loginMsg(thaiErr(err),true);const b=$('#l_btn');if(b)b.disabled=false}
+}
+function logout(){if(confirm('ออกจากระบบ?')&&window.cloud)window.cloud.logout()}
+async function resetPw(){
+  const e=$('#l_email').value.trim();
+  if(!e){loginMsg('ใส่อีเมลในช่องด้านบนก่อน แล้วกด "ลืมรหัสผ่าน"',true);return}
+  if(!window.cloud){loginMsg('ยังโหลดระบบไม่เสร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่',true);return}
+  loginMsg('กำลังส่งอีเมล...');
+  try{
+    await window.cloud.reset(e);
+    loginMsg('ส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่อีเมลแล้ว (ถ้าไม่เจอ ให้ดูในกล่องจดหมายขยะ)');
+  }catch(err){
+    loginMsg(err&&err.code==='auth/invalid-email'?'รูปแบบอีเมลไม่ถูกต้อง':thaiErr(err),true);
+  }
+}
+function uploadLegacy(){
+  const l=readLegacy();if(!l){alert('ไม่พบข้อมูลเก่าในเครื่องนี้');return}
+  if(!confirm('อัปโหลดข้อมูลเก่าในเครื่องนี้ขึ้นระบบกลาง? (รายการที่มีอยู่แล้วจะไม่ซ้ำ)'))return;
+  mergeLegacy(l);alert('อัปโหลดแล้ว');
+}
+let lastErrAt=0;
+window.App={
+  get db(){return db},
+  setCol(c,arr){db[c]=arr},
+  setAuth(s,email){authState=s;authEmail=email||'';if(s==='out'){closeSheet();view={tab:'workers',id:null,gtab:'open'}}render()},
+  render(){render()},
+  cloudError(e){
+    console.error(e);
+    if(Date.now()-lastErrAt<15000)return;lastErrAt=Date.now();
+    const c=(e&&e.code)||'';
+    alert(c==='permission-denied'?'ระบบกลางไม่อนุญาตให้เข้าถึงข้อมูล (ตรวจกฎของ Firestore และอีเมลที่ล็อกอิน)':'ซิงค์ข้อมูลไม่สำเร็จ: '+(c||e.message||e));
+  },
+  serverReady(){
+    try{if(localStorage.getItem('bikjai_asked'))return}catch(e){}
+    const empty=['workers','gardens','entries','expenses'].every(c=>!db[c].length);
+    const l=readLegacy();
+    if(!empty||!l)return;
+    try{localStorage.setItem('bikjai_asked','1')}catch(e){}
+    if(confirm('พบข้อมูลที่เคยจดไว้ในเครื่องนี้ ('+l.workers.length+' ลูกน้อง, '+(l.entries||[]).length+' รายการ) ต้องการอัปโหลดขึ้นระบบกลางไหม?'))mergeLegacy(l);
+  }
+};
+setTimeout(()=>{if(authState==='loading'){authState='out';render()}},8000);
 render();
+</script>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import{getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,sendPasswordResetEmail}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import{getFirestore,initializeFirestore,persistentLocalCache,persistentMultipleTabManager,collection,onSnapshot,writeBatch,doc}from"https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig={
+  apiKey:"AIzaSyAb5VoncXB-dbHU1lJapvmxSoiMyVKDtLs",
+  authDomain:"disbursement-bd47a.firebaseapp.com",
+  projectId:"disbursement-bd47a",
+  storageBucket:"disbursement-bd47a.firebasestorage.app",
+  messagingSenderId:"441297817959",
+  appId:"1:441297817959:web:8d3646f2678f6b6f8c1fc2"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+let fs;
+try{fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})})}
+catch(e){fs=getFirestore(app)}
+
+const COLS=['workers','gardens','entries','expenses'];
+let unsubs=[],ready={},server={},synced={},isReady=false,serverDone=false;
+const ss=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
+
+function resetSync(){
+  unsubs.forEach(u=>u());unsubs=[];ready={};server={};isReady=false;serverDone=false;
+  synced={};COLS.forEach(c=>synced[c]=new Map());
+}
+function startListening(){
+  resetSync();
+  COLS.forEach(c=>{
+    unsubs.push(onSnapshot(collection(fs,c),snap=>{
+      const arr=[];const m=new Map();
+      snap.forEach(d=>{const o=d.data();o.id=d.id;arr.push(o);m.set(d.id,ss(o))});
+      synced[c]=m;
+      App.setCol(c,arr);
+      ready[c]=true;
+      if(!snap.metadata.fromCache)server[c]=true;
+      if(!isReady&&COLS.every(k=>ready[k]))isReady=true;
+      App.render();
+      if(!serverDone&&COLS.every(k=>server[k])){serverDone=true;App.serverReady()}
+    },err=>App.cloudError(err)));
+  });
+}
+
+async function push(){
+  if(!isReady||!auth.currentUser)return;
+  const d=App.db,ops=[];
+  COLS.forEach(c=>{
+    const cur=new Map();
+    d[c].forEach(o=>cur.set(o.id,o));
+    cur.forEach((o,id)=>{const s=ss(o);if(synced[c].get(id)!==s){ops.push({t:'set',c,id,o});synced[c].set(id,s)}});
+    Array.from(synced[c].keys()).forEach(id=>{if(!cur.has(id)){ops.push({t:'del',c,id});synced[c].delete(id)}});
+  });
+  for(let i=0;i<ops.length;i+=400){
+    const b=writeBatch(fs);
+    ops.slice(i,i+400).forEach(op=>{
+      const r=doc(fs,op.c,op.id);
+      if(op.t==='set'){const rest=Object.assign({},op.o);delete rest.id;b.set(r,JSON.parse(JSON.stringify(rest)))}
+      else b.delete(r);
+    });
+    try{await b.commit()}catch(e){App.cloudError(e)}
+  }
+}
+
+window.cloud={
+  push,
+  login:(email,pw)=>signInWithEmailAndPassword(auth,email,pw),
+  logout:()=>signOut(auth),
+  reset:email=>sendPasswordResetEmail(auth,email)
+};
+
+onAuthStateChanged(auth,u=>{
+  if(u){App.setAuth('in',u.email);startListening()}
+  else{resetSync();COLS.forEach(c=>App.setCol(c,[]));App.setAuth('out')}
+});
 </script>
 </body>
 </html>
