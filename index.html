@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f7a4d">
+<title>เบิก-จ่าย</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#222;--mute:#777;--pri:#1f7a4d;--pri2:#e6f3ec;--red:#c0392b;--line:#e2ddd2;--warn:#fff4d6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:17px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Sarabun","Noto Sans Thai",sans-serif;padding-bottom:calc(5.5rem + env(safe-area-inset-bottom))}
+#app{max-width:720px;margin:0 auto;padding:.8rem}
+h1{font-size:1.4rem;margin:.2rem 0 .8rem}
+h2{font-size:1.1rem;margin:1.2rem 0 .5rem}
+.top{display:flex;align-items:center;gap:.5rem;margin-bottom:.6rem}
+.top h1{flex:1;margin:0}
+.back{background:none;border:none;font-size:1.6rem;color:var(--pri);padding:.2rem .5rem;cursor:pointer}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--pri);color:#fff;border:none;border-radius:.7rem;padding:.75rem 1rem;font-weight:600;min-height:2.8rem}
+.btn.full{width:100%}
+.btn.ghost{background:var(--pri2);color:var(--pri)}
+.btn.red{background:#fbeae8;color:var(--red)}
+.btn.sm{padding:.4rem .8rem;min-height:2.2rem;font-size:.9rem}
+.card{background:var(--card);border-radius:.9rem;padding:.9rem;margin-bottom:.6rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:.6rem;cursor:pointer}
+.item .nm{font-weight:700;font-size:1.05rem}
+.mute{color:var(--mute);font-size:.85rem}
+.pos{color:var(--pri);font-weight:700}
+.neg{color:var(--red);font-weight:700}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-bottom:.7rem}
+.stat{background:var(--card);border-radius:.8rem;padding:.6rem .8rem}
+.stat b{display:block;font-size:1.15rem}
+.tablewrap{overflow-x:auto;background:var(--card);border-radius:.9rem;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;min-width:430px}
+th,td{padding:.55rem .5rem;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--pri2);color:var(--pri);position:sticky;top:0}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+tbody tr{cursor:pointer}
+tbody tr:active{background:var(--warn)}
+tfoot td{font-weight:700;background:#faf8f3}
+.seg{display:flex;background:#e7e2d6;border-radius:.7rem;padding:.2rem;margin-bottom:.8rem}
+.seg button{flex:1;border:none;background:none;padding:.55rem;border-radius:.55rem;font-weight:600;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.badge{font-size:.75rem;padding:.15rem .5rem;border-radius:1rem;background:var(--pri2);color:var(--pri);font-weight:600}
+.badge.closed{background:#eee;color:#888}
+.empty{text-align:center;color:var(--mute);padding:1.5rem .5rem}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;border:none;background:none;padding:.6rem 0 .5rem;color:var(--mute);font-size:.8rem}
+nav button span{display:block;font-size:1.4rem}
+nav button.on{color:var(--pri);font-weight:700}
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:10}
+#overlay.on{display:flex}
+#sheet{width:100%;max-width:720px;max-height:92vh;overflow-y:auto}
+#sheet .box{background:#fff;border-radius:1.2rem 1.2rem 0 0;padding:1rem 1rem calc(1.2rem + env(safe-area-inset-bottom))}
+#sheet h3{margin:.1rem 0 .8rem;font-size:1.15rem}
+label{display:block;font-size:.85rem;color:var(--mute);margin:.6rem 0 .2rem}
+input,select,textarea{width:100%;font:inherit;font-size:max(16px,1rem);padding:.65rem .7rem;border:1.5px solid var(--line);border-radius:.6rem;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.actions{display:flex;gap:.5rem;margin-top:1rem}
+.actions .btn{flex:1}
+.hint{background:var(--warn);border-radius:.6rem;padding:.5rem .7rem;font-size:.85rem;margin-top:.5rem}
+.setrow{display:flex;align-items:center;gap:.6rem;margin:.5rem 0}
+.setrow .btn{flex:0 0 3rem}
+.fab{position:fixed;right:1rem;bottom:calc(4.8rem + env(safe-area-inset-bottom));z-index:4;border-radius:2rem;box-shadow:0 3px 10px rgba(0,0,0,.25);padding:.8rem 1.2rem}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav">
+  <button data-t="workers" onclick="go('workers')"><span>👷</span>ลูกน้อง</button>
+  <button data-t="gardens" onclick="go('gardens')"><span>🌳</span>สวน</button>
+  <button data-t="expenses" onclick="go('expenses')"><span>🧾</span>เบิกจ่าย</button>
+  <button data-t="settings" onclick="go('settings')"><span>⚙️</span>ตั้งค่า</button>
+</nav>
+<div id="overlay" onclick="if(event.target===this)closeSheet()"><div id="sheet"></div></div>
+
+<script>
+const KEY='bikjai_v1';
+let db={workers:[],gardens:[],entries:[],expenses:[],settings:{font:17}};
+try{const s=localStorage.getItem(KEY);if(s){const d=JSON.parse(s);db=Object.assign(db,d);db.settings=Object.assign({font:17},d.settings||{})}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('บันทึกข้อมูลไม่ได้ (พื้นที่เต็มหรือปิดการเก็บข้อมูล)')}}
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(v);return isNaN(n)?0:n};
+const r2=n=>Math.round(n*100)/100;
+const money=n=>r2(n).toLocaleString('th-TH',{maximumFractionDigits:2});
+const fdate=d=>{if(!d)return'';return new Date(d+'T00:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'})};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const wById=id=>db.workers.find(x=>x.id===id);
+const gById=id=>db.gardens.find(x=>x.id===id);
+const TYPES=['ทำงาน','ซ่อม','หยุด','งานเหมา','อื่นๆ'];
+
+let view={tab:'workers',id:null,gtab:'open'};
+function go(tab,id){view.tab=tab;view.id=id||null;render();window.scrollTo(0,0)}
+function render(){
+  document.documentElement.style.fontSize=db.settings.font+'px';
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===view.tab));
+  const a=$('#app');
+  if(view.tab==='workers')a.innerHTML=view.id&&wById(view.id)?workerPage(view.id):workersList();
+  else if(view.tab==='gardens')a.innerHTML=view.id&&gById(view.id)?gardenPage(view.id):gardensList();
+  else if(view.tab==='expenses')a.innerHTML=expensesPage();
+  else a.innerHTML=settingsPage();
+}
+function sheet(html){$('#sheet').innerHTML='<div class="box">'+html+'</div>';$('#overlay').classList.add('on')}
+function closeSheet(){$('#overlay').classList.remove('on')}
+const balCls=n=>n<0?'neg':'pos';
+const typeLabel=e=>e.type==='อื่นๆ'?(e.label||'อื่นๆ'):e.type;
+
+/* ---------- ลูกน้อง ---------- */
+function ledger(wid){
+  const rows=db.entries.filter(e=>e.workerId===wid).sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts);
+  let bal=0;
+  return rows.map(e=>{bal+=num(e.amount)-num(e.withdraw);return Object.assign({},e,{bal:r2(bal)})});
+}
+function workerBal(wid){return db.entries.filter(e=>e.workerId===wid).reduce((s,e)=>s+num(e.amount)-num(e.withdraw),0)}
+
+function workersList(){
+  let h='<h1>👷 ลูกน้อง</h1>';
+  if(!db.workers.length)h+='<div class="empty">ยังไม่มีรายชื่อลูกน้อง<br>กดปุ่มด้านล่างเพื่อเพิ่ม</div>';
+  db.workers.forEach(w=>{
+    const b=workerBal(w.id);
+    h+=`<div class="card item" onclick="go('workers','${w.id}')"><div><div class="nm">${esc(w.name)}</div><div class="mute">${money(w.rate)} บาท/ชม.</div></div><div style="text-align:right"><div class="mute">คงเหลือ</div><div class="${balCls(b)}">${money(b)}</div></div></div>`;
+  });
+  h+='<button class="btn full" onclick="workerForm()">+ เพิ่มลูกน้อง</button>';
+  return h;
+}
+
+function workerPage(id){
+  const w=wById(id),L=ledger(id);
+  const hrs=L.reduce((s,e)=>s+num(e.hours),0),tot=L.reduce((s,e)=>s+num(e.amount),0),wd=L.reduce((s,e)=>s+num(e.withdraw),0),bal=tot-wd;
+  let h=`<div class="top"><button class="back" onclick="go('workers')">‹</button><h1>${esc(w.name)}</h1><button class="btn ghost sm" onclick="workerForm('${id}')">แก้ไข</button></div>
+  <div class="mute" style="margin:-.4rem 0 .6rem .5rem">ราคา ${money(w.rate)} บาท/ชม.</div>
+  <div class="grid">
+    <div class="stat"><span class="mute">ชั่วโมงรวม</span><b>${money(hrs)}</b></div>
+    <div class="stat"><span class="mute">ยอดรวม</span><b>${money(tot)}</b></div>
+    <div class="stat"><span class="mute">เบิกรวม</span><b>${money(wd)}</b></div>
+    <div class="stat"><span class="mute">คงเหลือ</span><b class="${balCls(bal)}">${money(bal)}</b></div>
+  </div>
+  <button class="btn full" onclick="entryForm({workerId:'${id}'})">+ เพิ่มรายการ (ทำงาน / เบิก)</button>
+  <h2>รายการ (ใหม่สุดอยู่บน)</h2>`;
+  if(!L.length)h+='<div class="empty">ยังไม่มีรายการ</div>';
+  else{
+    h+='<div class="tablewrap"><table><thead><tr><th>วันที่</th><th>รายการ</th><th>ชม.</th><th>ยอด</th><th>เบิก</th><th>คงเหลือ</th></tr></thead><tbody>';
+    L.slice().reverse().forEach(e=>{
+      const g=e.gardenId&&gById(e.gardenId);
+      const m=num(e.withdraw)?` <span class="mute">(${esc(e.method||'เงินสด')})</span>`:'';
+      h+=`<tr onclick="entryForm({id:'${e.id}'})"><td>${fdate(e.date)}</td><td>${esc(typeLabel(e))}${g?`<div class="mute">${esc(g.name)}</div>`:''}${e.note?`<div class="mute">${esc(e.note)}</div>`:''}</td><td>${e.hours?money(num(e.hours)):''}</td><td>${num(e.amount)?money(num(e.amount)):''}</td><td>${num(e.withdraw)?money(num(e.withdraw))+m:''}</td><td class="${balCls(e.bal)}">${money(e.bal)}</td></tr>`;
+    });
+    h+=`</tbody><tfoot><tr><td colspan="2">รวม</td><td>${money(hrs)}</td><td>${money(tot)}</td><td>${money(wd)}</td><td class="${balCls(bal)}">${money(bal)}</td></tr></tfoot></table></div>`;
+  }
+  return h;
+}
+
+function workerForm(id){
+  const w=id&&wById(id);
+  sheet(`<h3>${w?'แก้ไขลูกน้อง':'เพิ่มลูกน้อง'}</h3>
+  <label>ชื่อ</label><input id="w_name" value="${esc(w?w.name:'')}" placeholder="เช่น ตาหมู">
+  <label>ราคาต่อชั่วโมง (บาท)</label><input id="w_rate" type="number" inputmode="decimal" value="${w?w.rate:''}" placeholder="เช่น 120">
+  <div class="hint">เปลี่ยนราคาทีหลังได้ รายการเก่าจะไม่เปลี่ยนยอด (ใช้ยอดที่บันทึกไว้ตอนนั้น)</div>
+  <div class="actions">${w?'<button class="btn red" onclick="delWorker(\''+id+'\')">ลบ</button>':''}<button class="btn ghost" onclick="closeSheet()">ยกเลิก</button><button class="btn" onclick="saveWorker('${id||''}')">บันทึก</button></div>`);
+}
+function saveWorker(id){
+  const name=$('#w_name').value.trim(),rate=num($('#w_rate').value);
+  if(!name){alert('ใส่ชื่อก่อนครับ');return}
+  if(id){const w=wById(id);w.name=name;w.rate=rate}else db.workers.push({id:uid(),name,rate});
+  save();closeSheet();render();
+}
+function delWorker(id){
+  const n=db.entries.filter(e=>e.workerId===id).length;
+  if(!confirm('ลบลูกน้องคนนี้'+(n?' พร้อมรายการทั้งหมด '+n+' รายการ':'')+' ?'))return;
+  db.workers=db.workers.filter(w=>w.id!==id);db.entries=db.entries.filter(e=>e.workerId!==id);
+  save();closeSheet();go('workers');
+}
+
+/* ---------- รายการเบิก/ทำงาน ---------- */
+function entryForm(o){
+  o=o||{};
+  if(!db.workers.length){alert('เพิ่มรายชื่อลูกน้องก่อนนะครับ');return}
+  const e=o.id?db.entries.find(x=>x.id===o.id):null;
+  const wid=e?e.workerId:(o.workerId||''),gid=e?e.gardenId:(o.gardenId||''),type=e?e.type:'ทำงาน';
+  const wopts='<option value="">-- เลือกลูกน้อง --</option>'+db.workers.map(w=>`<option value="${w.id}" ${w.id===wid?'selected':''}>${esc(w.name)}</option>`).join('');
+  const gopts='<option value="">ไม่ระบุสวน</option>'+db.gardens.filter(g=>!g.closed||g.id===gid).map(g=>`<option value="${g.id}" ${g.id===gid?'selected':''}>${esc(g.name)}</option>`).join('');
+  const topts=TYPES.map(t=>`<option ${t===type?'selected':''}>${t}</option>`).join('');
+  const meth=e?(e.method||'เงินสด'):'เงินสด';
+  sheet(`<h3>${e?'แก้ไขรายการ':'เพิ่มรายการ'}</h3>
+  <div class="row2"><div><label>วันที่</label><input id="f_date" type="date" value="${e?e.date:today()}"></div>
+  <div><label>ลูกน้อง</label><select id="f_worker">${wopts}</select></div></div>
+  <div class="row2"><div><label>รายการ</label><select id="f_type">${topts}</select></div>
+  <div><label>สวน</label><select id="f_garden">${gopts}</select></div></div>
+  <div id="labelbox" style="display:${type==='อื่นๆ'?'block':'none'}"><label>พิมพ์รายการเอง</label><input id="f_label" value="${esc(e&&e.label||'')}" placeholder="เช่น ค่าน้ำมัน"></div>
+  <div class="row2"><div><label>จำนวนชั่วโมง</label><input id="f_hours" type="number" inputmode="decimal" value="${e&&e.hours?e.hours:''}"></div>
+  <div><label>ยอด (บาท)</label><input id="f_amount" type="number" inputmode="decimal" value="${e&&e.amount?e.amount:''}"></div></div>
+  <div class="hint" id="calc"></div>
+  <div class="row2"><div><label>เบิก (บาท)</label><input id="f_withdraw" type="number" inputmode="decimal" value="${e&&e.withdraw?e.withdraw:''}"></div>
+  <div><label>เบิกแบบ</label><select id="f_method"><option ${meth==='เงินสด'?'selected':''}>เงินสด</option><option ${meth==='โอน'?'selected':''}>โอน</option></select></div></div>
+  <label>หมายเหตุ</label><input id="f_note" value="${esc(e&&e.note||'')}" placeholder="💡 กดไมค์บนคีย์บอร์ดเพื่อพูดแทนพิมพ์">
+  <div class="actions">${e?'<button class="btn red" onclick="delEntry(\''+e.id+'\')">ลบ</button>':''}<button class="btn ghost" onclick="closeSheet()">ยกเลิก</button><button class="btn" onclick="saveEntry('${e?e.id:''}')">บันทึก</button></div>`);
+  let dirty=false;
+  const upd=()=>{
+    const t=$('#f_type').value;$('#labelbox').style.display=t==='อื่นๆ'?'block':'none';
+    const w=wById($('#f_worker').value);
+    if(t==='ทำงาน'&&w){
+      $('#calc').style.display='block';
+      $('#calc').textContent=`ราคา ${money(w.rate)} บาท/ชม. × ${money(num($('#f_hours').value))} ชม. = ${money(num($('#f_hours').value)*w.rate)} บาท`;
+      if(!dirty)$('#f_amount').value=$('#f_hours').value?r2(num($('#f_hours').value)*w.rate):'';
+    }else{
+      $('#calc').style.display='block';
+      $('#calc').textContent=t==='ทำงาน'?'เลือกลูกน้องเพื่อคำนวณยอดจากชั่วโมงอัตโนมัติ':'รายการนี้ใส่ยอดเองได้ (หรือเว้นว่างถ้าไม่มียอดเพิ่ม) และยังเบิกได้ตามปกติ';
+    }
+  };
+  ['f_hours','f_worker','f_type'].forEach(i=>$('#'+i).addEventListener('input',()=>{dirty=false;upd()}));
+  $('#f_amount').addEventListener('input',()=>{dirty=true});
+  upd();
+}
+function saveEntry(id){
+  const d={
+    date:$('#f_date').value||today(),workerId:$('#f_worker').value,gardenId:$('#f_garden').value,
+    type:$('#f_type').value,label:$('#f_label').value.trim(),hours:num($('#f_hours').value),
+    amount:num($('#f_amount').value),withdraw:num($('#f_withdraw').value),method:$('#f_method').value,note:$('#f_note').value.trim()
+  };
+  if(!d.workerId){alert('เลือกลูกน้องก่อนครับ');return}
+  if(d.type==='อื่นๆ'&&!d.label){alert('พิมพ์ชื่อรายการ "อื่นๆ" ก่อนครับ');return}
+  if(!d.hours&&!d.amount&&!d.withdraw){alert('ใส่ชั่วโมง ยอด หรือเบิก อย่างน้อยหนึ่งอย่างครับ');return}
+  if(id){Object.assign(db.entries.find(x=>x.id===id),d)}else db.entries.push(Object.assign({id:uid(),ts:Date.now()},d));
+  save();closeSheet();render();
+}
+function delEntry(id){
+  if(!confirm('ลบรายการนี้?'))return;
+  db.entries=db.entries.filter(e=>e.id!==id);save();closeSheet();render();
+}
+
+/* ---------- สวน ---------- */
+function gardenStats(gid){
+  const E=db.entries.filter(e=>e.gardenId===gid),X=db.expenses.filter(x=>x.gardenId===gid);
+  return{E,X,hours:E.reduce((s,e)=>s+num(e.hours),0),labor:E.reduce((s,e)=>s+num(e.amount),0),exp:X.reduce((s,x)=>s+num(x.price),0)};
+}
+function gardensList(){
+  const open=view.gtab==='open';
+  let h=`<h1>🌳 สวนลูกค้า</h1><div class="seg"><button class="${open?'on':''}" onclick="view.gtab='open';render()">กำลังทำ</button><button class="${!open?'on':''}" onclick="view.gtab='closed';render()">ปิดจบแล้ว</button></div>`;
+  const list=db.gardens.filter(g=>!!g.closed===!open);
+  if(!list.length)h+=`<div class="empty">${open?'ยังไม่มีสวนที่กำลังทำ':'ยังไม่มีสวนที่ปิดจบ'}</div>`;
+  list.forEach(g=>{
+    const s=gardenStats(g.id);
+    h+=`<div class="card item" onclick="go('gardens','${g.id}')"><div><div class="nm">${esc(g.name)}</div><div class="mute">${money(s.hours)} ชม.</div></div><span class="badge ${g.closed?'closed':''}">${g.closed?'ปิดจบ':'กำลังทำ'}</span></div>`;
+  });
+  h+='<button class="btn full" onclick="gardenForm()">+ เพิ่มสวน</button>';
+  return h;
+}
+function gardenPage(id){
+  const g=gById(id),s=gardenStats(id);
+  const per={};s.E.forEach(e=>{per[e.workerId]=(per[e.workerId]||0)+num(e.hours)});
+  let h=`<div class="top"><button class="back" onclick="go('gardens')">‹</button><h1>${esc(g.name)}</h1><button class="btn ghost sm" onclick="gardenForm('${id}')">แก้ไข</button></div>
+  <div class="grid">
+    <div class="stat"><span class="mute">ชั่วโมงรวม</span><b>${money(s.hours)}</b></div>
+    <div class="stat"><span class="mute">สถานะ</span><b>${g.closed?'ปิดจบ':'กำลังทำ'}</b></div>
+    <div class="stat"><span class="mute">ค่าแรงรวม</span><b>${money(s.labor)}</b></div>
+    <div class="stat"><span class="mute">คนทำ</span><b>${Object.keys(per).length} คน</b></div>
+  </div>`;
+  const ks=Object.keys(per);
+  if(ks.length){
+    h+='<h2>ชั่วโมงแยกตามคนทำ</h2><div class="card">';
+    ks.forEach(k=>{const w=wById(k);h+=`<div class="item" style="cursor:default;padding:.2rem 0"><span>${esc(w?w.name:'(ลบแล้ว)')}</span><b>${money(per[k])} ชม.</b></div>`});
+    h+='</div>';
+  }
+  h+=`<button class="btn full" onclick="entryForm({gardenId:'${id}'})">+ บันทึกงาน</button>`;
+  h+='<h2>งานที่ทำ</h2>';
+  if(!s.E.length)h+='<div class="empty">ยังไม่มีงานในสวนนี้</div>';
+  else{
+    h+='<div class="tablewrap"><table><thead><tr><th>วันที่</th><th>คนทำ</th><th>ชม.</th><th>ยอด</th></tr></thead><tbody>';
+    s.E.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts).forEach(e=>{
+      const w=wById(e.workerId);
+      h+=`<tr onclick="entryForm({id:'${e.id}'})"><td>${fdate(e.date)}</td><td>${esc(w?w.name:'?')}<div class="mute">${esc(typeLabel(e))}</div></td><td>${e.hours?money(num(e.hours)):''}</td><td>${num(e.amount)?money(num(e.amount)):''}</td></tr>`;
+    });
+    h+=`</tbody><tfoot><tr><td colspan="2">รวม</td><td>${money(s.hours)}</td><td>${money(s.labor)}</td></tr></tfoot></table></div>`;
+  }
+  h+=`<div style="margin-top:1rem"><button class="btn full ${g.closed?'ghost':''}" onclick="toggleGarden('${id}')">${g.closed?'เปิดสวนนี้อีกครั้ง':'✔ ปิดจบสวนนี้'}</button></div>`;
+  return h;
+}
+function gardenForm(id){
+  const g=id&&gById(id);
+  sheet(`<h3>${g?'แก้ไขสวน':'เพิ่มสวน'}</h3>
+  <label>ชื่อสวน / ชื่อลูกค้า</label><input id="g_name" value="${esc(g?g.name:'')}" placeholder="เช่น สวนคุณสมชาย">
+  <div class="actions">${g?'<button class="btn red" onclick="delGarden(\''+id+'\')">ลบ</button>':''}<button class="btn ghost" onclick="closeSheet()">ยกเลิก</button><button class="btn" onclick="saveGarden('${id||''}')">บันทึก</button></div>`);
+}
+function saveGarden(id){
+  const name=$('#g_name').value.trim();
+  if(!name){alert('ใส่ชื่อสวนก่อนครับ');return}
+  if(id)gById(id).name=name;else db.gardens.push({id:uid(),name,closed:false});
+  save();closeSheet();render();
+}
+function toggleGarden(id){
+  const g=gById(id);
+  if(!g.closed&&!confirm('ปิดจบสวนนี้? (เปิดกลับมาได้ภายหลัง)'))return;
+  g.closed=!g.closed;save();view.gtab=g.closed?'closed':'open';go('gardens');
+}
+function delGarden(id){
+  if(!confirm('ลบสวนนี้? (รายการทำงานของลูกน้องและเบิกจ่ายรายวันจะยังอยู่ แต่ไม่ผูกกับสวน)'))return;
+  db.gardens=db.gardens.filter(g=>g.id!==id);db.expenses.forEach(x=>{if(x.gardenId===id)x.gardenId=''});
+  db.entries.forEach(e=>{if(e.gardenId===id)e.gardenId=''});
+  save();closeSheet();go('gardens');
+}
+function expenseForm(o){
+  o=o||{};
+  const x=o.id?db.expenses.find(v=>v.id===o.id):null,gid=x?(x.gardenId||''):'';
+  const gopts='<option value="">ไม่ระบุสวน</option>'+db.gardens.filter(g=>!g.closed||g.id===gid).map(g=>`<option value="${g.id}" ${g.id===gid?'selected':''}>${esc(g.name)}</option>`).join('');
+  sheet(`<h3>${x?'แก้ไขค่าใช้จ่าย':'เพิ่มค่าใช้จ่าย'}</h3>
+  <label>วันที่</label><input id="x_date" type="date" value="${x?x.date:today()}">
+  <label>ซื้ออะไร</label><input id="x_item" value="${esc(x?x.item:'')}" placeholder="💡 กดไมค์บนคีย์บอร์ดเพื่อพูดแทนพิมพ์">
+  <label>ราคา (บาท)</label><input id="x_price" type="number" inputmode="decimal" value="${x&&x.price?x.price:''}">
+  <label>ซื้อให้สวน (ไม่บังคับ)</label><select id="x_garden">${gopts}</select>
+  <div class="actions">${x?'<button class="btn red" onclick="delExpense(\''+x.id+'\')">ลบ</button>':''}<button class="btn ghost" onclick="closeSheet()">ยกเลิก</button><button class="btn" onclick="saveExpense('${x?x.id:''}')">บันทึก</button></div>`);
+}
+function saveExpense(id){
+  const d={date:$('#x_date').value||today(),item:$('#x_item').value.trim(),price:num($('#x_price').value),gardenId:$('#x_garden').value};
+  if(!d.item){alert('ใส่ชื่อของที่ซื้อก่อนครับ');return}
+  if(id)Object.assign(db.expenses.find(v=>v.id===id),d);else db.expenses.push(Object.assign({id:uid(),ts:Date.now()},d));
+  save();closeSheet();render();
+}
+function delExpense(id){
+  if(!confirm('ลบรายการนี้?'))return;
+  db.expenses=db.expenses.filter(v=>v.id!==id);save();closeSheet();render();
+}
+
+/* ---------- เบิกจ่ายรายวัน ---------- */
+function expensesPage(){
+  const m=view.xmonth===undefined?today().slice(0,7):view.xmonth;
+  const list=db.expenses.filter(x=>!m||x.date.slice(0,7)===m).sort((a,b)=>b.date.localeCompare(a.date)||b.ts-a.ts);
+  const tot=list.reduce((s,x)=>s+num(x.price),0);
+  let h=`<h1>🧾 เบิกจ่ายรายวัน</h1>
+  <div class="card"><label style="margin-top:0">ดูของเดือน</label>
+    <div class="row2"><input type="month" value="${m}" onchange="view.xmonth=this.value;render()"><button class="btn ghost" onclick="view.xmonth='';render()">ดูทั้งหมด</button></div>
+    <div style="margin-top:.6rem"><span class="mute">ยอดรวม${m?'ของเดือนที่เลือก':'ทั้งหมด'}</span><div style="font-size:1.3rem;font-weight:700">${money(tot)} บาท</div></div>
+  </div>
+  <button class="btn full" onclick="expenseForm()">+ เพิ่มรายการซื้อของ</button>
+  <h2>รายการ (ใหม่สุดอยู่บน)</h2>`;
+  if(!list.length)h+='<div class="empty">ยังไม่มีรายการ</div>';
+  else{
+    h+='<div class="tablewrap"><table style="min-width:300px"><thead><tr><th>วันที่</th><th>ซื้ออะไร</th><th>ราคา</th></tr></thead><tbody>';
+    list.forEach(x=>{
+      const g=x.gardenId&&gById(x.gardenId);
+      h+=`<tr onclick="expenseForm({id:'${x.id}'})"><td>${fdate(x.date)}</td><td>${esc(x.item)}${g?`<div class="mute">${esc(g.name)}</div>`:''}</td><td>${money(num(x.price))}</td></tr>`;
+    });
+    h+=`</tbody><tfoot><tr><td colspan="2">รวม</td><td>${money(tot)}</td></tr></tfoot></table></div>`;
+  }
+  return h;
+}
+
+/* ---------- ตั้งค่า / สำรองข้อมูล ---------- */
+function settingsPage(){
+  return `<h1>⚙️ ตั้งค่า</h1>
+  <div class="card"><b>ขนาดตัวหนังสือ</b>
+    <div class="setrow"><button class="btn ghost" onclick="fontSize(-1)">A−</button><div style="flex:1;text-align:center" class="mute">ปัจจุบัน ${db.settings.font}</div><button class="btn ghost" onclick="fontSize(1)">A+</button></div>
+  </div>
+  <div class="card"><b>สำรองข้อมูล</b><div class="mute" style="margin:.3rem 0 .6rem">ข้อมูลเก็บในเครื่องนี้ ควรสำรองไว้เป็นประจำ</div>
+    <button class="btn full" onclick="exportJson()">⬇ สำรองข้อมูลทั้งหมด (ไฟล์ .json)</button>
+    <div style="height:.5rem"></div>
+    <button class="btn full ghost" onclick="$('#imp').click()">⬆ นำข้อมูลสำรองกลับเข้ามา</button>
+    <input id="imp" type="file" accept=".json,application/json" style="display:none" onchange="importJson(this)">
+  </div>
+  <div class="card"><b>ส่งออกเป็น Excel (CSV)</b>
+    <div style="height:.5rem"></div>
+    <button class="btn full ghost" onclick="exportCsv('e')">รายการลูกน้อง</button>
+    <div style="height:.5rem"></div>
+    <button class="btn full ghost" onclick="exportCsv('x')">ค่าใช้จ่ายสวน</button>
+  </div>
+  <div class="card"><b>ล้างข้อมูล</b><div style="height:.5rem"></div><button class="btn full red" onclick="wipe()">ลบข้อมูลทั้งหมด</button></div>`;
+}
+function fontSize(d){db.settings.font=Math.min(26,Math.max(14,db.settings.font+d));save();render()}
+function dl(name,text,type){
+  const b=new Blob([text],{type}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function exportJson(){dl('สำรองข้อมูล-'+today()+'.json',JSON.stringify(db),'application/json')}
+function importJson(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const d=JSON.parse(r.result);
+      if(!Array.isArray(d.workers)||!Array.isArray(d.entries))throw 0;
+      if(!confirm('ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์สำรอง ต้องการดำเนินการต่อ?'))return;
+      db=Object.assign({workers:[],gardens:[],entries:[],expenses:[],settings:{font:17}},d);
+      save();go('workers');alert('นำข้อมูลกลับเข้ามาแล้ว');
+    }catch(e){alert('ไฟล์นี้ไม่ใช่ไฟล์สำรองของแอปนี้')}
+  };
+  r.readAsText(f);inp.value='';
+}
+function exportCsv(k){
+  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  let rows;
+  if(k==='e'){
+    rows=[['วันที่','ลูกน้อง','สวน','รายการ','ชั่วโมง','ยอด','เบิก','วิธีเบิก','หมายเหตุ']];
+    db.entries.slice().sort((a,b)=>a.date.localeCompare(b.date)||a.ts-b.ts).forEach(e=>{
+      const w=wById(e.workerId),g=gById(e.gardenId);
+      rows.push([e.date,w?w.name:'',g?g.name:'',typeLabel(e),e.hours||'',e.amount||'',e.withdraw||'',e.withdraw?e.method:'',e.note||'']);
+    });
+  }else{
+    rows=[['วันที่','สวน','ซื้ออะไร','ราคา']];
+    db.expenses.slice().sort((a,b)=>a.date.localeCompare(b.date)).forEach(x=>{const g=gById(x.gardenId);rows.push([x.date,g?g.name:'',x.item,x.price||''])});
+  }
+  dl((k==='e'?'รายการลูกน้อง':'ค่าใช้จ่ายสวน')+'-'+today()+'.csv','\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+}
+function wipe(){
+  if(!confirm('ลบข้อมูลทั้งหมดจริงหรือ? กู้คืนไม่ได้ (ถ้ามีไฟล์สำรองไว้จะนำกลับมาได้)'))return;
+  if(!confirm('ยืนยันอีกครั้ง ลบทั้งหมด?'))return;
+  db={workers:[],gardens:[],entries:[],expenses:[],settings:db.settings};save();go('workers');
+}
+
+render();
+</script>
+</body>
+</html>
